@@ -1,0 +1,46 @@
+name: Build WatchNav IPA
+
+on:
+  push:
+    branches: [ main ]
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: macos-latest
+    steps:
+      - name: Tải mã nguồn
+        uses: actions/checkout@v4
+
+      - name: Cài đặt XcodeGen
+        run: |
+          if ! command -v xcodegen &> /dev/null; then
+            brew install xcodegen
+          fi
+
+      - name: Sinh dự án Xcode
+        run: xcodegen generate
+
+      - name: Biên dịch ứng dụng iOS (không ký)
+        run: |
+          xcodebuild \
+            -project WatchNav.xcodeproj \
+            -scheme WatchNav \
+            -configuration Release \
+            -sdk iphoneos \
+            -derivedDataPath build \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGN_IDENTITY=""
+
+      - name: Đóng gói thành file .ipa
+        run: |
+          mkdir -p Payload
+          cp -r build/Build/Products/Release-iphoneos/WatchNav.app Payload/
+          zip -r WatchNav.ipa Payload
+
+      - name: Xuất file WatchNav.ipa
+        uses: actions/upload-artifact@v4
+        with:
+          name: WatchNav-IPA
+          path: WatchNav.ipa
